@@ -64,10 +64,52 @@ def process_frame(frame):
     """
 
     cluster_boxes_data = get_cluster_box_info(frame, box_info)
-    # merged_boxes_data = merge_cluster_boxes(cluster_boxes_data)
 
     task_batches = []
+    parts = []
+    source_boxes = []
 
+    image = cv2.imread(frame.path)
 
+    frame_height, frame_width = image.shape[:2]
+
+    for bb in cluster_boxes_data:
+        x1, y1, x2, y2 = bb[:4]
+        if x2 <= x1 or y2 <= y1:
+            continue
+
+        pad_x = max(4, math.ceil(0.10 * (x2 - x1)))
+        pad_y = max(4, math.ceil(0.10 * (y2 - y1)))
+
+        left = max(0, math.floor(x1) - pad_x)
+        top = max(0, math.floor(y1) - pad_y)
+        right = min(frame_width, math.ceil(x2) + pad_x)
+        bottom = min(frame_height, math.ceil(y2) + pad_y)
+
+        if left < right and top < bottom:
+            parts.append({
+                "image": image[top:bottom, left:right],
+                "depth": bb[4],
+            })
+            source_boxes.append(list(bb[:5]))
+
+    if not parts:
+        return task_batches
+
+    canvas = canvas_maker(parts)
+    height, width = canvas.shape[:2]
+
+    canvas_path = f"{canvas_dir}/canvas_{os.path.basename(frame.path)}"
+
+    temp = TaskEntity(
+        canvas_path,
+        coord=[0, 0, width, height],
+        depth=min(part["depth"] for part in parts),
+    )
+
+    temp.source_image_name = os.path.basename(frame.path)
+    temp.source_boxes = source_boxes
+
+    task_batches.append(TaskBatch([temp], height, width, priority=height * width))
     return task_batches
     
