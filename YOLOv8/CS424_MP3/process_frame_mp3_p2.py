@@ -70,6 +70,9 @@ def process_frame(frame):
     source_boxes = []
 
     image = cv2.imread(frame.path)
+    
+    if image is None:
+        raise ValueError(f"Could not read image: {frame.path}")
 
     frame_height, frame_width = image.shape[:2]
 
@@ -100,6 +103,8 @@ def process_frame(frame):
     height, width = canvas.shape[:2]
 
     canvas_path = f"{canvas_dir}/canvas_{os.path.basename(frame.path)}"
+    if not cv2.imwrite(canvas_path, canvas):
+        raise RuntimeError(f"Couldn't save canvas: {canvas_path}")
 
     temp = TaskEntity(
         canvas_path,
@@ -109,6 +114,7 @@ def process_frame(frame):
 
     temp.source_image_name = os.path.basename(frame.path)
     temp.source_boxes = source_boxes
+    temp.canvas_positions = [part["canvas_pos"] for part in parts]
 
     task_batches.append(TaskBatch([temp], height, width, priority=height * width))
     return task_batches
