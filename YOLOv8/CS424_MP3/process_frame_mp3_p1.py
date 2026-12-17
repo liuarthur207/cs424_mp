@@ -194,7 +194,9 @@ def process_frame(frame):
         for task in batch_tasks:
             pad_task_to_size(task, batch_width, batch_height)
 
-        priority = batch_tasks[0].deadline * (FRAME_WIDTH * FRAME_HEIGHT + 1) + batch_height * batch_width
+        exec_time = int(5e-5 * batch_height * batch_width + (len(batch_tasks)-1) * 2) + 1
+        priority = batch_tasks[0].deadline * 1000 + exec_time
+
         task_batches.append(TaskBatch(batch_tasks, batch_height, batch_width, priority=priority))
 
     return task_batches
